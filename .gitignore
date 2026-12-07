@@ -1,0 +1,17 @@
+# Backend
+backend/target/
+backend/data/
+*.log
+# Flutter
+app/.dart_tool/
+app/build/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/pubspec.lock
+# IDEs
+.idea/
+.vscode/
+*.iml
+.DS_Store
+# Secrets
+.env

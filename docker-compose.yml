@@ -1,0 +1,16 @@
+# Production-style database for the backend.
+# Start it with:  docker compose up -d
+# Then run the backend with the "prod" profile (see README).
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: kalulu
+      POSTGRES_USER: kalulu
+      POSTGRES_PASSWORD: kalulu
+    ports:
+      - "5432:5432"
+    volumes:
+      - kalulu-db:/var/lib/postgresql/data
+volumes:
+  kalulu-db:

@@ -1,0 +1,97 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: kalulu
+  # Local development database (a file in ./data). Switch to PostgreSQL with the "prod" profile.
+  datasource:
+    url: jdbc:h2:file:./data/kalulu;AUTO_SERVER=TRUE
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  h2:
+    console:
+      enabled: true
+  jackson:
+    time-zone: Africa/Lusaka
+    serialization:
+      write-dates-as-timestamps: false
+
+kalulu:
+  timezone: Africa/Lusaka
+  # Public address of this server. Used for payment redirect links.
+  public-base-url: ${KALULU_PUBLIC_URL:http://localhost:8080}
+  # Adds demo accounts, a demo restaurant and a cleared demo driver so you can try the app at once.
+  seed-demo: ${KALULU_SEED_DEMO:true}
+
+  jwt:
+    # CHANGE THIS in production (at least 32 characters). Use an environment variable.
+    secret: ${KALULU_JWT_SECRET:change-me-this-is-a-dev-only-secret-key-1234567890}
+    valid-days: 30
+
+  # The first admin account is created automatically on startup if it doesn't exist.
+  admin:
+    phone: ${KALULU_ADMIN_PHONE:0970000000}
+    password: ${KALULU_ADMIN_PASSWORD:admin12345}
+    name: Kalulu Admin
+
+  pricing:
+    # Flat service fee (Kwacha) charged on EVERY ride, delivery and pickup. Kalulu takes no percentage.
+    service-fee: 10
+    # Items up to this weight go on a bike (Kalu Deli). Above it, a car; above car-max-kg, a truck.
+    bike-max-kg: 20
+    car-max-kg: 500
+    # How far (km) from a driver we show available jobs
+    job-radius-km: 20
+    # How many days one restaurant plan payment lasts
+    plan-days: 30
+
+  flutterwave:
+    # Leave empty for DEV MODE: payments are simulated so you can test without real money.
+    secret-key: ${FLW_SECRET_KEY:}
+    # The "Secret hash" you set in Flutterwave Dashboard > Settings > Webhooks
+    webhook-hash: ${FLW_WEBHOOK_HASH:}
+    base-url: https://api.flutterwave.com/v3
+    currency: ZMW
+    # Automatic payouts to drivers/restaurants via Flutterwave Transfers. Keep false until
+    # you have confirmed the Zambian mobile money bank codes with Flutterwave support.
+    transfers-enabled: false
+    mobile-money-bank-codes:
+      MTN: ${FLW_BANK_MTN:}
+      AIRTEL: ${FLW_BANK_AIRTEL:}
+      ZAMTEL: ${FLW_BANK_ZAMTEL:}
+
+  cities:
+    - Lusaka
+    - Ndola
+    - Kitwe
+    - Kabwe
+    - Livingstone
+    - Chingola
+    - Mufulira
+    - Luanshya
+    - Chipata
+    - Solwezi
+    - Kasama
+    - Mansa
+    - Mongu
+    - Choma
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/kalulu}
+    username: ${DATABASE_USER:kalulu}
+    password: ${DATABASE_PASSWORD:kalulu}
+  h2:
+    console:
+      enabled: false
+kalulu:
+  seed-demo: false
