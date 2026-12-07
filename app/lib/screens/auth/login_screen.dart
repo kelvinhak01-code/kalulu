@@ -39,12 +39,9 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(24), children: [
-          const SizedBox(height: 40),
-          const Icon(Icons.pets, size: 64, color: kaluluOrange),
-          const SizedBox(height: 8),
-          const Text('Kalulu',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 34, fontWeight: FontWeight.bold, color: kaluluOrange)),
+          const SizedBox(height: 24),
+          Image.asset('assets/branding/kalulu_logo.png', height: 200, semanticLabel: 'Kalulu'),
+          const SizedBox(height: 12),
           const Text('Food, rides & deliveries across Zambia', textAlign: TextAlign.center),
           const SizedBox(height: 40),
           TextField(

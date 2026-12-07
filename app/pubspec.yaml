@@ -22,6 +22,33 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.8
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/branding/kalulu_logo.png
+
+# App icon, from assets/branding. Regenerate with: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/branding/app_icon.png
+  adaptive_icon_background: "#000000"
+  adaptive_icon_foreground: assets/branding/app_icon_foreground.png
+  remove_alpha_ios: true
+  web:
+    generate: true
+    image_path: assets/branding/app_icon.png
+    background_color: "#000000"
+    theme_color: "#FF440C"
+
+# Launch screen. Regenerate with: dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#000000"
+  image: assets/branding/splash_logo.png
+  android_12:
+    color: "#000000"
+    image: assets/branding/app_icon_foreground.png
+  web: true

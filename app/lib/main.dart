@@ -22,14 +22,52 @@ class KaluluApp extends StatelessWidget {
     return MaterialApp(
       title: 'Kalulu',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: kaluluOrange, primary: kaluluOrange),
-        useMaterial3: true,
-        inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-      ),
+      themeMode: ThemeMode.dark,
+      darkTheme: _kaluluTheme(),
+      theme: _kaluluTheme(),
       home: Api.instance.loggedIn ? homeForRole() : const LoginScreen(),
     );
   }
+}
+
+/// Black, orange and white, to match the logo.
+ThemeData _kaluluTheme() {
+  final scheme = ColorScheme.fromSeed(
+    seedColor: kaluluOrange,
+    brightness: Brightness.dark,
+    primary: kaluluOrange,
+    onPrimary: Colors.white,
+    surface: kaluluBlack,
+    onSurface: Colors.white,
+  ).copyWith(
+    surfaceContainerLowest: kaluluBlack,
+    surfaceContainerLow: kaluluSurface,
+    surfaceContainer: kaluluSurface,
+    surfaceContainerHigh: const Color(0xFF1E1E1E),
+    surfaceContainerHighest: const Color(0xFF262626),
+  );
+  return ThemeData(
+    colorScheme: scheme,
+    useMaterial3: true,
+    scaffoldBackgroundColor: kaluluBlack,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: kaluluBlack,
+      foregroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+    ),
+    cardTheme: const CardThemeData(color: kaluluSurface, surfaceTintColor: Colors.transparent),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: kaluluSurface,
+      indicatorColor: kaluluOrange.withValues(alpha: 0.25),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(backgroundColor: kaluluOrange, foregroundColor: Colors.white),
+    ),
+    inputDecorationTheme: const InputDecorationTheme(
+      border: OutlineInputBorder(),
+      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: kaluluOrange, width: 2)),
+    ),
+  );
 }
 
 /// Each type of user gets their own part of the app.

@@ -109,7 +109,7 @@ class ServicesTab extends StatelessWidget {
                         const Spacer(),
                         Text(t.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                         const SizedBox(height: 4),
-                        Text(t.subtitle, style: TextStyle(color: Colors.grey.shade700, fontSize: 12)),
+                        Text(t.subtitle, style: TextStyle(color: Colors.grey.shade400, fontSize: 12)),
                       ]),
                     ),
                   ),

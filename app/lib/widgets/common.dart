@@ -5,7 +5,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api.dart';
 
-const kaluluOrange = Color(0xFFE8641B);
+// Brand colours, taken from the Kalulu logo.
+const kaluluOrange = Color(0xFFFF440C);
+const kaluluBlack = Color(0xFF000000);
+const kaluluSurface = Color(0xFF141414);
 const kaluluGreen = Color(0xFF1B7F4B);
 
 /// K45 or K12.50
@@ -141,7 +144,7 @@ class EmptyState extends StatelessWidget {
       const SizedBox(height: 80),
       Icon(icon, size: 64, color: Colors.grey.shade400),
       const SizedBox(height: 12),
-      Text(text, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600)),
+      Text(text, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade400)),
     ]);
   }
 }
@@ -195,7 +198,7 @@ class StatCard extends StatelessWidget {
           Icon(icon, color: kaluluOrange),
           const SizedBox(height: 8),
           Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-          Text(label, style: TextStyle(color: Colors.grey.shade700)),
+          Text(label, style: TextStyle(color: Colors.grey.shade400)),
         ]),
       ),
     );
