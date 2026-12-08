@@ -1,0 +1,35 @@
+# Render "Blueprint": creates the Kalulu server and its database in one go.
+# In Render: New > Blueprint > pick this GitHub repository.
+databases:
+  - name: kalulu-db
+    plan: free
+    databaseName: kalulu
+    user: kalulu
+
+services:
+  - type: web
+    name: kalulu-backend
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/public/config
+    envVars:
+      - key: DB_HOST
+        fromDatabase: { name: kalulu-db, property: host }
+      - key: DB_PORT
+        fromDatabase: { name: kalulu-db, property: port }
+      - key: DB_NAME
+        fromDatabase: { name: kalulu-db, property: database }
+      - key: DATABASE_USER
+        fromDatabase: { name: kalulu-db, property: user }
+      - key: DATABASE_PASSWORD
+        fromDatabase: { name: kalulu-db, property: password }
+      - key: KALULU_JWT_SECRET
+        generateValue: true
+      # Demo accounts (0971000001 / demo123 etc.) so testers can log in at once.
+      - key: KALULU_SEED_DEMO
+        value: "true"
+      # Render asks you to type this when you create the Blueprint.
+      - key: KALULU_ADMIN_PASSWORD
+        sync: false

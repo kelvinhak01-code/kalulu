@@ -1,5 +1,6 @@
 server:
-  port: 8080
+  # Cloud hosts like Render set PORT; on your Mac it stays 8080.
+  port: ${PORT:8080}
 
 spring:
   application:
@@ -24,7 +25,7 @@ spring:
 kalulu:
   timezone: Africa/Lusaka
   # Public address of this server. Used for payment redirect links.
-  public-base-url: ${KALULU_PUBLIC_URL:http://localhost:8080}
+  public-base-url: ${KALULU_PUBLIC_URL:${RENDER_EXTERNAL_URL:http://localhost:8080}}
   # Adds demo accounts, a demo restaurant and a cleared demo driver so you can try the app at once.
   seed-demo: ${KALULU_SEED_DEMO:true}
 
@@ -87,11 +88,12 @@ spring:
     activate:
       on-profile: prod
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/kalulu}
+    url: ${DATABASE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:kalulu}}
     username: ${DATABASE_USER:kalulu}
     password: ${DATABASE_PASSWORD:kalulu}
   h2:
     console:
       enabled: false
 kalulu:
-  seed-demo: false
+  # Demo accounts are off in production unless KALULU_SEED_DEMO=true (handy for a test link).
+  seed-demo: ${KALULU_SEED_DEMO:false}
