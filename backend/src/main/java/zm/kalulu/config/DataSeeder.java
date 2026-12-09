@@ -53,9 +53,15 @@ public class DataSeeder implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         KaluluProperties.Admin a = props.admin();
-        if (!users.existsByPhone(a.phone())) {
+        User admin = users.findByPhone(a.phone()).orElse(null);
+        if (admin == null) {
             user(a.name(), a.phone(), a.password(), Role.ADMIN);
             log.info("Created admin account {}", a.phone());
+        } else if (!encoder.matches(a.password(), admin.getPasswordHash())) {
+            // KALULU_ADMIN_PASSWORD changed since the account was created: use the new one.
+            admin.setPasswordHash(encoder.encode(a.password()));
+            users.save(admin);
+            log.info("Updated admin password for {}", a.phone());
         }
         if (!props.seedDemo() || users.existsByPhone("0971000001")) return;
 
