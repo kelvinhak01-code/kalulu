@@ -27,9 +27,9 @@ services:
         fromDatabase: { name: kalulu-db, property: password }
       - key: KALULU_JWT_SECRET
         generateValue: true
-      # Demo accounts (0971000001 / demo123 etc.) so testers can log in at once.
+      # Demo accounts (0971000001 / demo123 etc.). Off for real users; set "true" only for a test deploy.
       - key: KALULU_SEED_DEMO
-        value: "true"
+        value: "false"
       # Render asks you to type this when you create the Blueprint.
       - key: KALULU_ADMIN_PASSWORD
         sync: false
