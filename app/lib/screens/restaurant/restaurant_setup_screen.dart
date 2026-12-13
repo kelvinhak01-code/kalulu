@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../api/api.dart';
 import '../../widgets/common.dart';
+import '../../widgets/photos.dart';
 import '../common/map_picker_screen.dart';
 
 class RestaurantSetupScreen extends StatefulWidget {
@@ -19,7 +20,7 @@ class _RestaurantSetupScreenState extends State<RestaurantSetupScreen> {
   late final dynamic e = widget.existing;
   late final _name = TextEditingController(text: e?['name'] ?? '');
   late final _desc = TextEditingController(text: e?['description'] ?? '');
-  late final _image = TextEditingController(text: e?['imageUrl'] ?? '');
+  late String? _imageUrl = e?['imageUrl'];
   final _payoutNumber = TextEditingController();
   late String _city = e?['city'] ?? (Api.instance.user?['city'] ?? 'Lusaka');
   late bool _delivery = e?['offersDelivery'] ?? true;
@@ -52,7 +53,7 @@ class _RestaurantSetupScreenState extends State<RestaurantSetupScreen> {
               'lat': _location!['lat'],
               'lng': _location!['lng'],
               'city': _city,
-              'imageUrl': _image.text.trim().isEmpty ? null : _image.text.trim(),
+              'imageUrl': _imageUrl,
               'offersDelivery': _delivery,
               'offersPickup': _pickup,
               'payoutNumber': _payoutNumber.text.trim().isEmpty ? null : _payoutNumber.text.trim(),
@@ -99,7 +100,12 @@ class _RestaurantSetupScreenState extends State<RestaurantSetupScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        TextField(controller: _image, decoration: const InputDecoration(labelText: 'Logo / photo link (optional)')),
+        PhotoField(
+          kind: 'RESTAURANT',
+          label: 'Logo or photo (optional)',
+          initialUrl: _imageUrl,
+          onUploaded: (f) => setState(() => _imageUrl = f['url'] as String),
+        ),
         SwitchListTile(
             title: const Text('Offer delivery'), value: _delivery, onChanged: (v) => setState(() => _delivery = v)),
         SwitchListTile(

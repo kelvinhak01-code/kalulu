@@ -17,6 +17,11 @@ spring:
   h2:
     console:
       enabled: true
+  # Photo uploads (the app shrinks photos first; the server rejects anything over 3 MB)
+  servlet:
+    multipart:
+      max-file-size: 4MB
+      max-request-size: 5MB
   jackson:
     time-zone: Africa/Lusaka
     serialization:
@@ -65,6 +70,16 @@ kalulu:
       MTN: ${FLW_BANK_MTN:}
       AIRTEL: ${FLW_BANK_AIRTEL:}
       ZAMTEL: ${FLW_BANK_ZAMTEL:}
+
+  # Shown on the SOS button (Zambia Police emergency line).
+  emergency-number: ${KALULU_EMERGENCY_NUMBER:999}
+
+  # Phone push notifications (Firebase Cloud Messaging). Leave empty to keep push off.
+  # FIREBASE_CREDENTIALS = the Firebase service account JSON (Project settings > Service accounts),
+  # pasted as-is or base64-encoded.
+  firebase:
+    project-id: ${FIREBASE_PROJECT_ID:}
+    credentials: ${FIREBASE_CREDENTIALS:}
 
   cities:
     - Lusaka

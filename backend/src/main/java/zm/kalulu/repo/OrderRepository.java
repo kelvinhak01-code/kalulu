@@ -23,4 +23,6 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findTop100ByOrderByCreatedAtDesc();
     long countByCreatedAtAfter(Instant after);
     boolean existsByCode(String code);
+    long countByPaymentStatus(PaymentStatus status);
+    List<Order> findByPaymentStatus(PaymentStatus status);
 }

@@ -70,8 +70,9 @@ public class DriverController {
     }
 
     @PostMapping("/jobs/{id}/delivered")
-    public Views.OrderView delivered(@AuthenticationPrincipal User driver, @PathVariable Long id) {
-        return drivers.delivered(driver, id);
+    public Views.OrderView delivered(@AuthenticationPrincipal User driver, @PathVariable Long id,
+                                     @RequestBody(required = false) Requests.Delivered proof) {
+        return drivers.delivered(driver, id, proof);
     }
 
     @GetMapping("/history")

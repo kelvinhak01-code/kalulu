@@ -6,7 +6,11 @@ import org.springframework.web.bind.annotation.*;
 import zm.kalulu.config.KaluluProperties;
 import zm.kalulu.core.PayoutCalculator;
 import zm.kalulu.domain.CheckStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import zm.kalulu.domain.User;
 import zm.kalulu.service.AdminService;
+import zm.kalulu.service.RefundService;
+import zm.kalulu.service.SafetyService;
 import zm.kalulu.service.PayoutService;
 import zm.kalulu.web.dto.Requests;
 import zm.kalulu.web.dto.Views;
@@ -21,9 +25,14 @@ import java.util.Map;
 public class AdminController {
     private final AdminService admin;
     private final PayoutService payouts;
+    private final SafetyService safety;
+    private final RefundService refunds;
     private final KaluluProperties props;
 
-    public AdminController(AdminService admin, PayoutService payouts, KaluluProperties props) {
+    public AdminController(AdminService admin, PayoutService payouts, SafetyService safety, RefundService refunds,
+                           KaluluProperties props) {
+        this.safety = safety;
+        this.refunds = refunds;
         this.admin = admin;
         this.payouts = payouts;
         this.props = props;
@@ -75,6 +84,25 @@ public class AdminController {
     @GetMapping("/orders")
     public List<Views.OrderView> orders() {
         return admin.recentOrders();
+    }
+
+    /** Try a waiting refund again now (it is also retried automatically every 30 minutes). */
+    @PostMapping("/orders/{id}/refund")
+    public Map<String, Object> refund(@PathVariable Long id) {
+        return Map.of("paymentStatus", refunds.refundOrder(id));
+    }
+
+    // --- Safety (SOS)
+
+    @GetMapping("/sos")
+    public List<Views.SosView> sos() {
+        return safety.list();
+    }
+
+    @PostMapping("/sos/{id}/resolve")
+    public Views.SosView resolveSos(@AuthenticationPrincipal User admin, @PathVariable Long id,
+                                    @RequestBody(required = false) Requests.ResolveSos r) {
+        return safety.resolve(admin, id, r);
     }
 
     // --- Payouts (every Sunday)

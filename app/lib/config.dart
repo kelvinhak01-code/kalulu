@@ -9,6 +9,15 @@
 class AppConfig {
   static const String apiBaseUrl = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:8080');
 
+  /// Phone push notifications (Firebase Cloud Messaging). Empty = push is off and the app
+  /// falls back to checking for notifications every 20 seconds. Values come from the
+  /// Firebase console (Project settings > Your apps). See README "Push notifications".
+  static const String firebaseApiKey = String.fromEnvironment('FIREBASE_API_KEY');
+  static const String firebaseProjectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
+  static const String firebaseSenderId = String.fromEnvironment('FIREBASE_SENDER_ID');
+  static const String firebaseAndroidAppId = String.fromEnvironment('FIREBASE_ANDROID_APP_ID');
+  static const String firebaseIosAppId = String.fromEnvironment('FIREBASE_IOS_APP_ID');
+
   /// Map starts here when we don't know the user's location (Cairo Road, Lusaka).
   static const double defaultLat = -15.4167;
   static const double defaultLng = 28.2833;

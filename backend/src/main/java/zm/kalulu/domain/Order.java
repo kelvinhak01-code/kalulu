@@ -107,6 +107,16 @@ public class Order {
     private Instant updatedAt = Instant.now();
     private Instant deliveredAt;
 
+    /** Proof of delivery: 4-digit PIN the customer gives the driver at drop-off. Not used for rides or pickups. */
+    @Column(length = 4)
+    private String deliveryPin;
+    /** Wrong PIN tries; after 5 the driver must take a photo instead. Nullable for existing rows. */
+    private Integer pinAttempts;
+    /** PIN or PHOTO: how the driver proved the delivery. */
+    private String proofMethod;
+    /** Key of the DELIVERY_PROOF photo, if the driver took one. */
+    private String proofPhotoKey;
+
     @PreUpdate
     void touch() { updatedAt = Instant.now(); }
 
@@ -210,4 +220,18 @@ public class Order {
 
     public BigDecimal getTotal() { return total; }
     public void setTotal(BigDecimal total) { this.total = total; }
+
+    public String getDeliveryPin() { return deliveryPin; }
+    public void setDeliveryPin(String deliveryPin) { this.deliveryPin = deliveryPin; }
+    public int getPinAttempts() { return pinAttempts == null ? 0 : pinAttempts; }
+    public void setPinAttempts(int pinAttempts) { this.pinAttempts = pinAttempts; }
+    public String getProofMethod() { return proofMethod; }
+    public void setProofMethod(String proofMethod) { this.proofMethod = proofMethod; }
+    public String getProofPhotoKey() { return proofPhotoKey; }
+    public void setProofPhotoKey(String proofPhotoKey) { this.proofPhotoKey = proofPhotoKey; }
+
+    /** Deliveries need a PIN or photo at drop-off. Rides (passenger is there) and restaurant pickups don't. */
+    public boolean needsProofOfDelivery() {
+        return serviceType != ServiceType.RIDE && serviceType != ServiceType.PICKUP;
+    }
 }

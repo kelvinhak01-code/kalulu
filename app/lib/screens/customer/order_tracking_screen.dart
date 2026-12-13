@@ -6,6 +6,9 @@ import 'package:latlong2/latlong.dart';
 
 import '../../api/api.dart';
 import '../../widgets/common.dart';
+import '../../widgets/photos.dart';
+import '../../widgets/ratings.dart';
+import '../../widgets/sos.dart';
 import '../common/map_picker_screen.dart';
 
 /// Real-time order tracking: refreshes every 5 seconds and shows the driver on the map.
@@ -177,9 +180,12 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                 child: ListTile(
                   leading: const Icon(Icons.cancel, color: Colors.red),
                   title: const Text('Cancelled'),
-                  subtitle: Text(o['paymentStatus'] == 'REFUND_DUE'
-                      ? 'Your money will be refunded.'
-                      : '${o['notes'] ?? ''}'),
+                  subtitle: Text(switch (o['paymentStatus']) {
+                    'REFUND_DUE' || 'REFUNDING' => 'Your ${money(o['total'])} is being refunded automatically.',
+                    'REFUNDED' => 'Refunded: ${money(o['total'])} sent back to your mobile money or card. '
+                        'It can take a few days to show.',
+                    _ => '${o['notes'] ?? ''}',
+                  }),
                 ),
               )
             else
@@ -198,12 +204,54 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                   ),
                 ]);
               }),
+            if (o['deliveryPin'] != null) ...[
+              const SizedBox(height: 12),
+              Card(
+                color: kaluluOrange.withValues(alpha: 0.12),
+                child: ListTile(
+                  leading: const Icon(Icons.pin, color: kaluluOrange),
+                  title: Text('Delivery PIN: ${o['deliveryPin']}',
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 2)),
+                  subtitle: Text(o['recipientName'] != null && '${o['recipientName']}'.isNotEmpty
+                      ? 'Send this PIN to ${o['recipientName']}. The driver needs it to hand over the parcel.'
+                      : 'Give this PIN to the driver when your order arrives.'),
+                ),
+              ),
+            ],
+            if (o['proofPhotoUrl'] != null) ...[
+              const SizedBox(height: 12),
+              Card(
+                child: ListTile(
+                  leading: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: AppImage('${o['proofPhotoUrl']}', width: 56, height: 56),
+                  ),
+                  title: const Text('Delivery photo'),
+                  subtitle: const Text('Nobody was there, so the driver took this photo. Tap to see it.'),
+                  onTap: () => showPhoto(context, '${o['proofPhotoUrl']}', title: 'Delivery photo'),
+                ),
+              ),
+            ],
+            if (o['serviceType'] == 'RIDE' && (status == 'DRIVER_ASSIGNED' || status == 'PICKED_UP'))
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Row(children: [
+                  const Expanded(child: Text('Feel unsafe? Press SOS to alert the Kalulu safety team.')),
+                  SosButton(orderId: o['id'] as int),
+                ]),
+              ),
+            if ((o['canRate'] as List? ?? []).isNotEmpty) ...[
+              const Divider(height: 28),
+              const Text('How did it go?', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              RateButtons(order: o, onRated: _load),
+            ],
             if (driver != null) ...[
               const Divider(height: 28),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: CircleAvatar(child: Icon(vehicleIcon(driver['vehicleType']))),
-                title: Text('${driver['name']}'),
+                title: Text('${driver['name']} · ${ratingText(driver['rating'], driver['ratingCount'])}'),
                 subtitle: Text('${nice(driver['vehicleType'])} ${driver['plateNumber'] ?? ''}'),
                 trailing: IconButton.filledTonal(
                     icon: const Icon(Icons.call), onPressed: () => callPhone('${driver['phone']}')),

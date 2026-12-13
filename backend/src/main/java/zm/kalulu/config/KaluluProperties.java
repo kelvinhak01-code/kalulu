@@ -16,8 +16,17 @@ public record KaluluProperties(
         Admin admin,
         Pricing pricing,
         Flutterwave flutterwave,
-        List<String> cities
+        List<String> cities,
+        String emergencyNumber,
+        Firebase firebase
 ) {
+    /** Push notifications. Empty credentials = push is off (the app still checks for notifications). */
+    public record Firebase(String projectId, String credentials) {
+        public boolean enabled() {
+            return projectId != null && !projectId.isBlank() && credentials != null && !credentials.isBlank();
+        }
+    }
+
     public record Jwt(String secret, int validDays) {}
 
     public record Admin(String phone, String password, String name) {}

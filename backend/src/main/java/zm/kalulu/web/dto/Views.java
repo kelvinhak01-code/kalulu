@@ -1,6 +1,7 @@
 package zm.kalulu.web.dto;
 
 import zm.kalulu.domain.*;
+import zm.kalulu.service.FileService;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -35,12 +36,13 @@ public final class Views {
     public record RestaurantView(Long id, String name, String description, String address, Double lat, Double lng,
                                  String city, String imageUrl, boolean open, boolean offersDelivery,
                                  boolean offersPickup, PlanTier plan, LocalDate planPaidUntil, boolean approved,
-                                 boolean proRequested, String ownerName, String ownerPhone) {
+                                 boolean proRequested, String ownerName, String ownerPhone,
+                                 Double rating, int ratingCount) {
         public static RestaurantView of(Restaurant r) {
             return new RestaurantView(r.getId(), r.getName(), r.getDescription(), r.getAddress(), r.getLat(),
                     r.getLng(), r.getCity(), r.getImageUrl(), r.isOpen(), r.isOffersDelivery(), r.isOffersPickup(),
                     r.getPlan(), r.getPlanPaidUntil(), r.isApproved(), r.isProRequested(),
-                    r.getOwner().getFullName(), r.getOwner().getPhone());
+                    r.getOwner().getFullName(), r.getOwner().getPhone(), r.averageRating(), r.getRatingCount());
         }
     }
 
@@ -54,7 +56,8 @@ public final class Views {
 
     public record OrderItemView(String name, BigDecimal unitPrice, int quantity) {}
 
-    public record DriverInfo(String name, String phone, VehicleType vehicleType, String plateNumber) {}
+    public record DriverInfo(String name, String phone, VehicleType vehicleType, String plateNumber, Double rating,
+                             int ratingCount) {}
 
     public record OrderView(Long id, String code, ServiceType serviceType, OrderStatus status,
                             Long restaurantId, String restaurantName, String customerName, String customerPhone,
@@ -64,7 +67,11 @@ public final class Views {
                             BigDecimal itemsTotal, BigDecimal deliveryFee, BigDecimal serviceFee, BigDecimal total,
                             PaymentMethod paymentMethod, PaymentStatus paymentStatus, String notes,
                             DriverInfo driver, Double driverLat, Double driverLng, Instant driverLocationAt,
-                            Instant createdAt, Instant deliveredAt) {}
+                            Instant createdAt, Instant deliveredAt,
+                            // Proof of delivery. deliveryPin is only sent to the customer who placed the order.
+                            boolean needsProof, String deliveryPin, String proofMethod, String proofPhotoUrl,
+                            // Ratings: the customer's average (for drivers/restaurants), and what the viewer can still rate
+                            Double customerRating, List<RatingTarget> canRate) {}
 
     public record CreateOrderResponse(OrderView order, String paymentLink, String txRef) {}
 
@@ -76,13 +83,18 @@ public final class Views {
                                     String policeClearanceNumber, boolean consentToBackgroundCheck,
                                     CheckStatus checkStatus, String checkNotes, String flaggedOffences,
                                     String city, String mobileMoneyNumber, String mobileMoneyNetwork,
-                                    boolean online, Double lat, Double lng) {
+                                    boolean online, Double lat, Double lng,
+                                    String licencePhotoUrl, String nrcPhotoUrl, String policeClearancePhotoUrl,
+                                    Double rating, int ratingCount) {
         public static DriverProfileView of(DriverProfile d) {
             return new DriverProfileView(d.getId(), d.getUser().getId(), d.getUser().getFullName(),
                     d.getUser().getPhone(), d.getVehicleType(), d.getPlateNumber(), d.getLicenceNumber(),
                     d.getNrcNumber(), d.getPoliceClearanceNumber(), d.isConsentToBackgroundCheck(),
                     d.getCheckStatus(), d.getCheckNotes(), d.getFlaggedOffences(), d.getCity(),
-                    d.getMobileMoneyNumber(), d.getMobileMoneyNetwork(), d.isOnline(), d.getLat(), d.getLng());
+                    d.getMobileMoneyNumber(), d.getMobileMoneyNetwork(), d.isOnline(), d.getLat(), d.getLng(),
+                    FileService.privatePath(d.getLicencePhotoKey()), FileService.privatePath(d.getNrcPhotoKey()),
+                    FileService.privatePath(d.getPoliceClearancePhotoKey()),
+                    d.getUser().averageRating(), d.getUser().getRatingCount());
         }
     }
 
@@ -129,5 +141,21 @@ public final class Views {
 
     public record AdminOverview(long customers, long businesses, long restaurants, long drivers, long ordersToday,
                                 long driversOnline, long pendingDriverChecks, long pendingRestaurants,
-                                BigDecimal serviceFeesThisMonth, BigDecimal planIncomeThisMonth) {}
+                                BigDecimal serviceFeesThisMonth, BigDecimal planIncomeThisMonth, long openSos,
+                                long refundsWaiting) {}
+
+    public record SosView(Long id, Long orderId, String orderCode, ServiceType serviceType, String raisedByName,
+                          String raisedByPhone, Role raisedByRole, String customerName, String customerPhone,
+                          String driverName, String driverPhone, Double lat, Double lng, Instant createdAt,
+                          Instant updatedAt, Instant resolvedAt, String resolvedBy, String note) {
+        public static SosView of(SosAlert a) {
+            Order o = a.getOrder();
+            User d = o.getDriver();
+            return new SosView(a.getId(), o.getId(), o.getCode(), o.getServiceType(), a.getRaisedBy().getFullName(),
+                    a.getRaisedBy().getPhone(), a.getRaisedBy().getRole(), o.getCustomer().getFullName(),
+                    o.getCustomer().getPhone(), d == null ? null : d.getFullName(), d == null ? null : d.getPhone(),
+                    a.getLat(), a.getLng(), a.getCreatedAt(), a.getUpdatedAt(), a.getResolvedAt(), a.getResolvedBy(),
+                    a.getNote());
+        }
+    }
 }

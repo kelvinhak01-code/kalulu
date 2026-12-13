@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 
 import '../../api/api.dart';
 import '../../widgets/common.dart';
+import '../../widgets/photos.dart';
+import '../../widgets/ratings.dart';
+import '../../widgets/sos.dart';
 import '../common/account_screen.dart';
 import '../common/notifications_screen.dart';
 import 'driver_profile_screen.dart';
@@ -132,9 +135,10 @@ class _JobsTabState extends State<_JobsTab> {
     if (res != null) _refresh();
   }
 
-  Future<void> _action(String path) async {
-    final res = await safely(context, () => Api.instance.post(path));
+  Future<dynamic> _action(String path, [Object? body]) async {
+    final res = await safely(context, () => Api.instance.post(path, body));
     if (res != null) _refresh();
+    return res;
   }
 
   @override
@@ -230,8 +234,25 @@ class _JobsTabState extends State<_JobsTab> {
 
 class _CurrentJob extends StatelessWidget {
   final dynamic order;
-  final Future<void> Function(String path) onAction;
+  final Future<dynamic> Function(String path, [Object? body]) onAction;
   const _CurrentJob({required this.order, required this.onAction});
+
+  /// Drop-off: ask for the customer's PIN (or a photo), then offer to rate the customer.
+  Future<void> _finish(BuildContext context) async {
+    final o = order;
+    final path = '/api/driver/jobs/${o['id']}/delivered';
+    dynamic res;
+    if (o['needsProof'] == true) {
+      final proof = await showDialog<Map<String, dynamic>>(context: context, builder: (_) => const _ProofDialog());
+      if (proof == null || !context.mounted) return;
+      res = await onAction(path, proof);
+    } else {
+      res = await onAction(path);
+    }
+    if (res == null || !context.mounted) return;
+    showSnack(context, 'Job done. Well done!');
+    if ((res['canRate'] as List? ?? []).contains('CUSTOMER')) await showRateDialog(context, res, 'CUSTOMER');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -264,7 +285,7 @@ class _CurrentJob extends StatelessWidget {
           if (o['itemDescription'] != null) Text('Item: ${o['itemDescription']} (${o['weightKg']} kg)'),
           if ((o['items'] as List).isNotEmpty)
             Text((o['items'] as List).map((i) => '${i['quantity']}x ${i['name']}').join(', ')),
-          Text('Customer: ${o['customerName']} ${o['customerPhone']}'),
+          Text('Customer: ${o['customerName']} ${o['customerPhone']} · ${ratingText(o['customerRating'])}'),
           if (o['recipientName'] != null && '${o['recipientName']}'.isNotEmpty)
             Text('Receiver: ${o['recipientName']} ${o['recipientPhone'] ?? ''}'),
           if (o['notes'] != null) Text('Note: ${o['notes']}', style: const TextStyle(fontStyle: FontStyle.italic)),
@@ -294,12 +315,78 @@ class _CurrentJob extends StatelessWidget {
             if (pickedUp)
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: kaluluGreen),
-                onPressed: () => onAction('/api/driver/jobs/${o['id']}/delivered'),
+                onPressed: () => _finish(context),
                 child: Text(o['serviceType'] == 'RIDE' ? 'Trip finished' : 'Delivered'),
               ),
+            if (o['serviceType'] == 'RIDE') SosButton(orderId: o['id'] as int),
           ]),
+          if (pickedUp && o['needsProof'] == true)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('At drop-off, ask for the 4-digit PIN from the customer\'s app. '
+                  'If nobody is there, you can take a photo instead.',
+                  style: TextStyle(fontSize: 12, color: Colors.grey)),
+            ),
         ]),
       ),
+    );
+  }
+}
+
+/// Proof of delivery: PIN from the customer, or a photo when nobody is there.
+/// Returns {"pin": "1234"} or {"photoKey": "..."}.
+class _ProofDialog extends StatefulWidget {
+  const _ProofDialog();
+
+  @override
+  State<_ProofDialog> createState() => _ProofDialogState();
+}
+
+class _ProofDialogState extends State<_ProofDialog> {
+  final _pin = TextEditingController();
+  bool _uploading = false;
+
+  Future<void> _photo() async {
+    setState(() => _uploading = true);
+    final f = await pickAndUpload(context, 'DELIVERY_PROOF', kIsWebSafeCamera);
+    if (!mounted) return;
+    setState(() => _uploading = false);
+    if (f != null) Navigator.pop(context, {'photoKey': f['key']});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Confirm delivery'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text("Ask for the 4-digit PIN shown in the customer's app."),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _pin,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          maxLength: 4,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 28, letterSpacing: 12),
+          decoration: const InputDecoration(labelText: 'PIN', counterText: ''),
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 8),
+        TextButton.icon(
+          onPressed: _uploading ? null : _photo,
+          icon: _uploading
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.photo_camera),
+          label: const Text('Nobody there? Take a photo instead'),
+        ),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: _pin.text.trim().length == 4 ? () => Navigator.pop(context, {'pin': _pin.text.trim()}) : null,
+          child: const Text('Confirm'),
+        ),
+      ],
     );
   }
 }

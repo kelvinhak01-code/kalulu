@@ -23,6 +23,11 @@ public class DriverProfile {
     /** Zambia Police clearance certificate number, checked by Kalulu staff. */
     private String policeClearanceNumber;
 
+    /** Photos of the documents (keys of private StoredFiles). */
+    private String licencePhotoKey;
+    private String nrcPhotoKey;
+    private String policeClearancePhotoKey;
+
     /** Driver agreed in writing to the background check (needed under the Data Protection Act). */
     private boolean consentToBackgroundCheck;
     private Instant consentAt;
@@ -74,6 +79,12 @@ public class DriverProfile {
     public void setNrcNumber(String nrcNumber) { this.nrcNumber = nrcNumber; }
 
     public String getPoliceClearanceNumber() { return policeClearanceNumber; }
+    public String getLicencePhotoKey() { return licencePhotoKey; }
+    public void setLicencePhotoKey(String k) { this.licencePhotoKey = k; }
+    public String getNrcPhotoKey() { return nrcPhotoKey; }
+    public void setNrcPhotoKey(String k) { this.nrcPhotoKey = k; }
+    public String getPoliceClearancePhotoKey() { return policeClearancePhotoKey; }
+    public void setPoliceClearancePhotoKey(String k) { this.policeClearancePhotoKey = k; }
     public void setPoliceClearanceNumber(String policeClearanceNumber) { this.policeClearanceNumber = policeClearanceNumber; }
 
     public boolean isConsentToBackgroundCheck() { return consentToBackgroundCheck; }

@@ -1,5 +1,6 @@
 package zm.kalulu.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import zm.kalulu.common.ApiException;
@@ -26,11 +27,16 @@ public class OrderService {
     private final DriverProfileRepository driverProfiles;
     private final PaymentService paymentService;
     private final NotificationService notifications;
+    private final RatingRepository ratings;
+    private final ApplicationEventPublisher events;
     private final KaluluProperties props;
 
     public OrderService(OrderRepository orders, RestaurantRepository restaurants, MenuItemRepository menuItems,
                         DriverProfileRepository driverProfiles, PaymentService paymentService,
-                        NotificationService notifications, KaluluProperties props) {
+                        NotificationService notifications, RatingRepository ratings,
+                        ApplicationEventPublisher events, KaluluProperties props) {
+        this.ratings = ratings;
+        this.events = events;
         this.orders = orders;
         this.restaurants = restaurants;
         this.menuItems = menuItems;
@@ -148,6 +154,7 @@ public class OrderService {
     public Views.CreateOrderResponse create(User customer, Requests.CreateOrder r) {
         Order o = build(customer, r);
         o.setCode(newCode());
+        if (o.needsProofOfDelivery()) o.setDeliveryPin(newPin());
         boolean online = r.paymentMethod() != PaymentMethod.CASH;
         o.setStatus(online ? OrderStatus.PENDING_PAYMENT : OrderStatus.PLACED);
         o.setPaymentStatus(online ? PaymentStatus.PENDING : PaymentStatus.UNPAID);
@@ -162,11 +169,11 @@ public class OrderService {
             notifications.send(o.getRestaurant().getOwner(), "New order " + o.getCode(),
                     "New cash order worth K" + o.getItemsTotal(), o.getId());
         }
-        return new Views.CreateOrderResponse(toView(o), link, txRef);
+        return new Views.CreateOrderResponse(toView(o, customer), link, txRef);
     }
 
     public List<Views.OrderView> myOrders(User customer) {
-        return orders.findByCustomerOrderByCreatedAtDesc(customer).stream().map(this::toView).toList();
+        return orders.findByCustomerOrderByCreatedAtDesc(customer).stream().map(o -> toView(o, customer)).toList();
     }
 
     /** Customer, its restaurant, its driver, or an admin may view an order (used for live tracking). */
@@ -177,7 +184,7 @@ public class OrderService {
                 || (o.getDriver() != null && o.getDriver().getId().equals(user.getId()))
                 || (o.getRestaurant() != null && o.getRestaurant().getOwner().getId().equals(user.getId()));
         if (!allowed) throw ApiException.forbidden("This is not your order");
-        return toView(o);
+        return toView(o, user);
     }
 
     @Transactional
@@ -189,13 +196,15 @@ public class OrderService {
             throw ApiException.bad("This order can no longer be cancelled. Please contact support.");
         }
         cancel(o, "Cancelled by customer");
-        return toView(o);
+        return toView(o, customer);
     }
 
     private void cancel(Order o, String reason) {
         o.setStatus(OrderStatus.CANCELLED);
         if (o.getPaymentStatus() == PaymentStatus.PAID) {
-            o.setPaymentStatus(PaymentStatus.REFUND_DUE); // admin refunds through Flutterwave dashboard
+            // Full refund, sent to Flutterwave once this cancellation is saved (see RefundService).
+            o.setPaymentStatus(PaymentStatus.REFUND_DUE);
+            events.publishEvent(new RefundService.RefundRequested(o.getId()));
         }
         o.setNotes((o.getNotes() == null ? "" : o.getNotes() + " | ") + reason);
         orders.save(o);
@@ -212,11 +221,11 @@ public class OrderService {
 
     public List<Views.OrderView> restaurantActive(Restaurant r) {
         return orders.findByRestaurantAndStatusInOrderByCreatedAtAsc(r, RESTAURANT_ACTIVE)
-                .stream().map(this::toView).toList();
+                .stream().map(o -> toView(o, r.getOwner())).toList();
     }
 
     public List<Views.OrderView> restaurantHistory(Restaurant r) {
-        return orders.findByRestaurantOrderByCreatedAtDesc(r).stream().map(this::toView).toList();
+        return orders.findByRestaurantOrderByCreatedAtDesc(r).stream().map(o -> toView(o, r.getOwner())).toList();
     }
 
     /** action = accept | preparing | ready | collected | reject */
@@ -260,12 +269,12 @@ public class OrderService {
                 if (s != OrderStatus.PLACED && s != OrderStatus.ACCEPTED)
                     throw ApiException.bad("This order can no longer be rejected");
                 cancel(o, "Rejected by " + r.getName());
-                return toView(o);
+                return toView(o, r.getOwner());
             }
             default -> throw ApiException.bad("Unknown action " + action);
         }
         orders.save(o);
-        return toView(o);
+        return toView(o, r.getOwner());
     }
 
     // ------------------------------------------------------------------ helpers
@@ -288,6 +297,10 @@ public class OrderService {
         return new Place(p.label(), p.address(), p.lat(), p.lng());
     }
 
+    private static String newPin() {
+        return String.format("%04d", RANDOM.nextInt(10_000));
+    }
+
     private String newCode() {
         String code;
         do {
@@ -298,13 +311,22 @@ public class OrderService {
         return code;
     }
 
+    /** Admin lists etc.: no PIN, nothing to rate. */
     public Views.OrderView toView(Order o) {
+        return toView(o, null);
+    }
+
+    /** viewer decides what is personal: the delivery PIN (customer only) and what they can still rate. */
+    public Views.OrderView toView(Order o, User viewer) {
         Views.DriverInfo driver = null;
         if (o.getDriver() != null) {
             DriverProfile dp = driverProfiles.findByUser(o.getDriver()).orElse(null);
             driver = new Views.DriverInfo(o.getDriver().getFullName(), o.getDriver().getPhone(),
-                    dp == null ? null : dp.getVehicleType(), dp == null ? null : dp.getPlateNumber());
+                    dp == null ? null : dp.getVehicleType(), dp == null ? null : dp.getPlateNumber(),
+                    o.getDriver().averageRating(), o.getDriver().getRatingCount());
         }
+        boolean isCustomer = viewer != null && o.getCustomer().getId().equals(viewer.getId());
+        boolean finished = o.getStatus() == OrderStatus.DELIVERED || o.getStatus() == OrderStatus.COMPLETED;
         Restaurant r = o.getRestaurant();
         return new Views.OrderView(o.getId(), o.getCode(), o.getServiceType(), o.getStatus(),
                 r == null ? null : r.getId(), r == null ? null : r.getName(),
@@ -317,6 +339,27 @@ public class OrderService {
                 o.getItemsTotal(), o.getDeliveryFee(), o.getServiceFee(), o.getTotal(),
                 o.getPaymentMethod(), o.getPaymentStatus(), o.getNotes(),
                 driver, o.getDriverLat(), o.getDriverLng(), o.getDriverLocationAt(),
-                o.getCreatedAt(), o.getDeliveredAt());
+                o.getCreatedAt(), o.getDeliveredAt(),
+                o.needsProofOfDelivery() && o.getDeliveryPin() != null,
+                isCustomer && !finished && o.getStatus() != OrderStatus.CANCELLED ? o.getDeliveryPin() : null,
+                o.getProofMethod(), FileService.privatePath(o.getProofPhotoKey()),
+                o.getCustomer().averageRating(), canRate(o, viewer));
+    }
+
+    /** Which sides of a finished order this person may still rate. */
+    public List<RatingTarget> canRate(Order o, User viewer) {
+        if (viewer == null) return List.of();
+        if (o.getStatus() != OrderStatus.DELIVERED && o.getStatus() != OrderStatus.COMPLETED) return List.of();
+        List<RatingTarget> allowed = new ArrayList<>();
+        if (o.getCustomer().getId().equals(viewer.getId())) {
+            if (o.getDriver() != null) allowed.add(RatingTarget.DRIVER);
+            if (o.getRestaurant() != null) allowed.add(RatingTarget.RESTAURANT);
+        } else if ((o.getDriver() != null && o.getDriver().getId().equals(viewer.getId()))
+                || (o.getRestaurant() != null && o.getRestaurant().getOwner().getId().equals(viewer.getId()))) {
+            allowed.add(RatingTarget.CUSTOMER);
+        }
+        if (allowed.isEmpty()) return allowed;
+        for (Rating r : ratings.findByOrderAndRater(o, viewer)) allowed.remove(r.getTarget());
+        return allowed;
     }
 }

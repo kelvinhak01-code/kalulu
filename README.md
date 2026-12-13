@@ -142,13 +142,42 @@ flutter run
 - **Plan billing:** plans are priced **per month** (30 days).
 - **Distance:** distance is the straight line × 1.3. For exact road distance later, add a routing service (Google Directions, OSRM).
 
+## Added in the December 2026 upgrade
+
+- **Photos:** restaurants upload menu and logo photos; drivers upload photos of their licence, NRC and police
+  clearance (required, only Kalulu staff can see them). Photos are shrunk on the phone and stored in the database.
+- **Proof of delivery:** every delivery (not rides or restaurant pickups) gets a 4-digit PIN that only the customer
+  sees. The driver types it in at drop-off. If nobody is there, the driver takes a photo instead, which the customer
+  and admins can see. After 5 wrong PINs, only a photo is accepted.
+- **Ratings:** after a finished order, customers rate the driver and the restaurant (1-5 stars and a comment);
+  drivers and restaurants rate the customer. Averages show on restaurants, drivers and customers.
+- **SOS for rides:** passenger and driver have an SOS button during the trip. It alerts all Kalulu admins with
+  the location (in-app and push) and offers to call the police (999, change with `KALULU_EMERGENCY_NUMBER`).
+  Admins see alerts on the Overview tab and mark them handled.
+- **Automatic refunds:** when a paid order is cancelled (or a payment arrives after cancelling), the full amount
+  is refunded through Flutterwave right away. Failed refunds are retried every 30 minutes; admins can also press
+  "Retry refund" on the order.
+- **Push notifications:** see below. Until set up, the app keeps checking every 20 seconds.
+
+### Turning on push notifications (Firebase)
+
+1. Go to https://console.firebase.google.com, create a project (e.g. "kalulu").
+2. Add an **Android app** with package name `zm.kalulu.kalulu` and an **iOS app** with your bundle id
+   (Xcode > Runner > Signing). You don't need to download the config files.
+3. Project settings > General: note the **Web API key**, **Project ID**, **Project number** (sender id) and the
+   two **App IDs**. Build the app with them:
+   `--dart-define=FIREBASE_API_KEY=... --dart-define=FIREBASE_PROJECT_ID=... --dart-define=FIREBASE_SENDER_ID=...`
+   `--dart-define=FIREBASE_ANDROID_APP_ID=... --dart-define=FIREBASE_IOS_APP_ID=...`
+4. Project settings > Service accounts > **Generate new private key**. On Render set
+   `FIREBASE_PROJECT_ID` and `FIREBASE_CREDENTIALS` (paste the whole JSON file). Keep this file secret.
+5. iPhone only: needs a paid Apple Developer account. Create an **APNs key** (developer.apple.com > Keys), upload
+   it in Firebase > Project settings > Cloud Messaging, and in Xcode add the **Push Notifications** capability.
+
 ## Not built yet (good next steps)
 
-- Phone push notifications (Firebase Cloud Messaging). Today the app checks for notifications every 20 seconds.
-- Ratings for drivers, restaurants and customers, plus an SOS button for rides.
-- Uploading photos (menu pictures, driver documents). Today these are links and numbers.
-- Automatic refunds (cancelled paid orders are marked "refund due" for an admin).
-- Proof of delivery (photo or PIN).
+- A driver order history screen (drivers can rate customers only right after a delivery today).
+- Clean up unused photos (uploaded but never saved with a menu item or profile).
+- Move photos to a storage service (Cloudinary, R2, S3) when the database gets big.
 
 ## Project map
 

@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -39,6 +40,16 @@ class FullFlowTest {
     private String login(String phone, String password) throws Exception {
         return call(post("/api/auth/login"), null, "{\"phone\":\"" + phone + "\",\"password\":\"" + password + "\"}", 200)
                 .path("token").asText();
+    }
+
+    /** Smallest thing that looks like a JPEG to the server. */
+    static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 16, 'J', 'F', 'I', 'F', 0, 1};
+
+    String upload(String token, String kind) throws Exception {
+        String s = mvc.perform(multipart("/api/files").file(new MockMultipartFile("file", "p.jpg", "image/jpeg", JPEG))
+                        .param("kind", kind).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return json.readTree(s).path("key").asText();
     }
 
     private JsonNode call(MockHttpServletRequestBuilder req, String token, String body, int expected) throws Exception {
@@ -101,9 +112,37 @@ class FullFlowTest {
         assertEquals(-15.425, tracked.path("driverLat").asDouble(), 0.0001);
         assertEquals("Demo Bike Driver", tracked.path("driver").path("name").asText());
 
-        // Delivered
-        JsonNode done = call(post("/api/driver/jobs/" + orderId + "/delivered"), bike, null, 200);
+        // Proof of delivery: the PIN is shown to the customer only
+        String pin = tracked.path("deliveryPin").asText();
+        assertEquals(4, pin.length());
+        JsonNode driverView = call(get("/api/driver/jobs/current"), bike, null, 200).path("order");
+        assertTrue(driverView.path("deliveryPin").isNull());
+        assertTrue(driverView.path("needsProof").asBoolean());
+        call(post("/api/driver/jobs/" + orderId + "/delivered"), bike, null, 400);
+        String wrong = pin.equals("0000") ? "1111" : "0000";
+        JsonNode bad = call(post("/api/driver/jobs/" + orderId + "/delivered"), bike, "{\"pin\":\"" + wrong + "\"}", 400);
+        assertTrue(bad.path("error").asText().contains("4 tries left"));
+
+        // Delivered with the right PIN
+        JsonNode done = call(post("/api/driver/jobs/" + orderId + "/delivered"), bike, "{\"pin\":\"" + pin + "\"}", 200);
         assertEquals("DELIVERED", done.path("status").asText());
+        assertEquals("PIN", done.path("proofMethod").asText());
+
+        // Ratings: customer rates driver and restaurant, driver and restaurant rate the customer
+        JsonNode afterDelivery = call(get("/api/orders/" + orderId), customer, null, 200);
+        assertEquals(2, afterDelivery.path("canRate").size());
+        assertTrue(afterDelivery.path("deliveryPin").isNull()); // PIN not needed any more
+        call(post("/api/orders/" + orderId + "/rate"), customer, "{\"target\":\"DRIVER\",\"stars\":5,\"comment\":\"Fast\"}", 200);
+        call(post("/api/orders/" + orderId + "/rate"), customer, "{\"target\":\"DRIVER\",\"stars\":1}", 409);
+        call(post("/api/orders/" + orderId + "/rate"), customer, "{\"target\":\"RESTAURANT\",\"stars\":4}", 200);
+        call(post("/api/orders/" + orderId + "/rate"), customer, "{\"target\":\"CUSTOMER\",\"stars\":4}", 403);
+        call(post("/api/orders/" + orderId + "/rate"), customer, "{\"target\":\"RESTAURANT\",\"stars\":9}", 400);
+        call(post("/api/orders/" + orderId + "/rate"), bike, "{\"target\":\"CUSTOMER\",\"stars\":5}", 200);
+        call(post("/api/orders/" + orderId + "/rate"), owner, "{\"target\":\"CUSTOMER\",\"stars\":3}", 200);
+        JsonNode rated = call(get("/api/orders/" + orderId), customer, null, 200);
+        assertEquals(0, rated.path("canRate").size());
+        assertTrue(rated.path("driver").path("rating").asDouble() >= 1);
+        assertTrue(call(get("/api/public/restaurants/" + restaurantId), null, null, 200).path("ratingCount").asInt() >= 1);
         double fare = done.path("deliveryFee").asDouble();
 
         // Earnings graph shows this week's money
@@ -167,9 +206,15 @@ class FullFlowTest {
         // New driver cannot go online until the background check is CLEARED
         String reg = "{\"fullName\":\"New Driver\",\"phone\":\"0961234567\",\"password\":\"secret1\",\"role\":\"DRIVER\"}";
         String newDriver = call(post("/api/auth/register"), null, reg, 200).path("token").asText();
-        call(put("/api/driver/profile"), newDriver, "{\"vehicleType\":\"BIKE\",\"licenceNumber\":\"L1\",\"nrcNumber\":\"123456/10/1\","
+        String profile = "{\"vehicleType\":\"BIKE\",\"licenceNumber\":\"L1\",\"nrcNumber\":\"123456/10/1\","
                 + "\"policeClearanceNumber\":\"PC1\",\"consentToBackgroundCheck\":true,"
-                + "\"mobileMoneyNumber\":\"0961234567\",\"mobileMoneyNetwork\":\"MTN\"}", 200);
+                + "\"mobileMoneyNumber\":\"0961234567\",\"mobileMoneyNetwork\":\"MTN\"%s}";
+        // Document photos are required
+        call(put("/api/driver/profile"), newDriver, String.format(profile, ""), 400);
+        String docs = ",\"licencePhotoKey\":\"" + upload(newDriver, "DRIVER_DOC") + "\",\"nrcPhotoKey\":\""
+                + upload(newDriver, "DRIVER_DOC") + "\",\"policeClearancePhotoKey\":\"" + upload(newDriver, "DRIVER_DOC") + "\"";
+        JsonNode saved = call(put("/api/driver/profile"), newDriver, String.format(profile, docs), 200);
+        assertTrue(saved.path("licencePhotoUrl").asText().startsWith("/api/files/"));
         call(post("/api/driver/online"), newDriver, "{\"online\":true}", 403);
 
         // Admin cannot clear a driver with a flagged offence

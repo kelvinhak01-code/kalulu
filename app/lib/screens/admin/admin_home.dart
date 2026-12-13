@@ -5,6 +5,9 @@ import '../../widgets/common.dart';
 import '../common/account_screen.dart';
 import '../common/notifications_screen.dart';
 import '../customer/orders_tab.dart';
+import '../../widgets/photos.dart';
+import '../../widgets/ratings.dart';
+import 'sos_screen.dart';
 
 /// Kalulu staff app: overview, background checks, restaurants, Sunday payouts, orders.
 /// Works on a phone, and in a browser with `flutter run -d chrome`.
@@ -56,11 +59,28 @@ class _OverviewTab extends StatelessWidget {
       load: () => Api.instance.get('/api/admin/overview'),
       builder: (context, d, reload) => RefreshIndicator(
         onRefresh: reload,
-        child: GridView.count(
-          padding: const EdgeInsets.all(12),
+        child: ListView(padding: const EdgeInsets.all(12), children: [
+          Card(
+            color: (d['openSos'] as num) > 0 ? Colors.red.shade900 : null,
+            child: ListTile(
+              leading: Icon(Icons.sos, color: (d['openSos'] as num) > 0 ? Colors.white : Colors.grey),
+              title: Text((d['openSos'] as num) > 0 ? '${d['openSos']} open SOS alert(s)' : 'No open SOS alerts',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: const Text('Ride safety alerts from passengers and drivers'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                await Navigator.push(context, MaterialPageRoute(builder: (_) => const SosScreen()));
+                reload();
+              },
+            ),
+          ),
+          GridView.count(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
           crossAxisCount: MediaQuery.of(context).size.width > 700 ? 4 : 2,
           childAspectRatio: 1.4,
           children: [
+            StatCard(label: 'Refunds waiting', value: '${d['refundsWaiting']}', icon: Icons.currency_exchange),
             StatCard(label: 'Orders today', value: '${d['ordersToday']}', icon: Icons.receipt),
             StatCard(label: 'Drivers online', value: '${d['driversOnline']}', icon: Icons.two_wheeler),
             StatCard(label: 'Checks waiting', value: '${d['pendingDriverChecks']}', icon: Icons.hourglass_top),
@@ -72,7 +92,8 @@ class _OverviewTab extends StatelessWidget {
             StatCard(label: 'Restaurants', value: '${d['restaurants']}', icon: Icons.restaurant),
             StatCard(label: 'Drivers', value: '${d['drivers']}', icon: Icons.badge),
           ],
-        ),
+          ),
+        ]),
       ),
     );
   }
@@ -115,7 +136,29 @@ class _DriversTabState extends State<_DriversTab> {
               Text('Phone: ${d['phone']}\nVehicle: ${nice(d['vehicleType'])} ${d['plateNumber'] ?? ''}\n'
                   'Licence: ${d['licenceNumber']}\nNRC: ${d['nrcNumber']}\n'
                   'Police clearance: ${d['policeClearanceNumber']}\n'
-                  'Consent given: ${d['consentToBackgroundCheck'] == true ? 'Yes' : 'NO'}'),
+                  'Consent given: ${d['consentToBackgroundCheck'] == true ? 'Yes' : 'NO'}\n'
+                  'Rating: ${ratingText(d['rating'], d['ratingCount'])}'),
+              const SizedBox(height: 8),
+              const Text('Document photos (tap to enlarge):', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, children: [
+                for (final doc in [
+                  ['licencePhotoUrl', 'Licence'],
+                  ['nrcPhotoUrl', 'NRC'],
+                  ['policeClearancePhotoUrl', 'Police clearance'],
+                ])
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                    GestureDetector(
+                      onTap: d[doc[0]] == null ? null : () => showPhoto(context, '${d[doc[0]]}', title: doc[1]),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: AppImage(d[doc[0]], width: 72, height: 72,
+                            fallback: const Text('No photo', style: TextStyle(fontSize: 11, color: Colors.red))),
+                      ),
+                    ),
+                    Text(doc[1], style: const TextStyle(fontSize: 11)),
+                  ]),
+              ]),
               const SizedBox(height: 8),
               const Text('Offences found (any = rejected):', style: TextStyle(fontWeight: FontWeight.bold)),
               ...offences.entries.map((e) => CheckboxListTile(
@@ -368,7 +411,27 @@ class _OrdersTab extends StatelessWidget {
               ? const EmptyState(icon: Icons.receipt_long, text: 'No orders yet')
               : ListView.builder(
                   itemCount: list.length,
-                  itemBuilder: (context, i) => OrderCard(order: list[i]),
+                  itemBuilder: (context, i) {
+                    final o = list[i];
+                    final waiting = o['paymentStatus'] == 'REFUND_DUE';
+                    return OrderCard(
+                      order: o,
+                      trailing: !waiting
+                          ? null
+                          : TextButton(
+                              onPressed: () async {
+                                final res = await safely(
+                                    context, () => Api.instance.post('/api/admin/orders/${o['id']}/refund'));
+                                if (res == null || !context.mounted) return;
+                                showSnack(context,
+                                    res['paymentStatus'] == 'REFUNDED' ? 'Refund sent' : 'Refund failed again. See server log.',
+                                    error: res['paymentStatus'] != 'REFUNDED');
+                                reload();
+                              },
+                              child: const Text('Retry\nrefund', textAlign: TextAlign.center),
+                            ),
+                    );
+                  },
                 ),
         );
       },

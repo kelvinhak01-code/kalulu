@@ -9,5 +9,6 @@ import java.util.Optional;
 
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
     Optional<Payment> findByTxRef(String txRef);
+    Optional<Payment> findFirstByOrderIdAndStatusOrderByPaidAtDesc(Long orderId, PaymentStatus status);
     List<Payment> findByPurposeAndStatusAndPaidAtAfter(PaymentPurpose purpose, PaymentStatus status, Instant after);
 }

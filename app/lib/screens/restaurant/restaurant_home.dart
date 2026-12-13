@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../api/api.dart';
 import '../../widgets/common.dart';
+import '../../widgets/photos.dart';
+import '../../widgets/ratings.dart';
 import '../common/account_screen.dart';
 import '../common/notifications_screen.dart';
 import 'restaurant_setup_screen.dart';
@@ -284,7 +286,7 @@ class _OrdersTabState extends State<_OrdersTab> {
                                 StatusChip('${o['status']}'),
                               ]),
                               const SizedBox(height: 6),
-                              Text('${o['customerName']} · ${o['customerPhone']}'),
+                              Text('${o['customerName']} · ${o['customerPhone']} · ${ratingText(o['customerRating'])}'),
                               ...(o['items'] as List<dynamic>).map((it) => Text('• ${it['quantity']} x ${it['name']}')),
                               if (o['notes'] != null) Text('Note: ${o['notes']}', style: const TextStyle(fontStyle: FontStyle.italic)),
                               if (o['driver'] != null) Text('Driver: ${o['driver']['name']} (${o['driver']['phone']})'),
@@ -293,6 +295,10 @@ class _OrdersTabState extends State<_OrdersTab> {
                               Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                                 for (final b in _buttons(o)) Padding(padding: const EdgeInsets.only(left: 8), child: b),
                               ]),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: RateButtons(order: o, onRated: () => _key.currentState?.reload()),
+                              ),
                             ]),
                           ),
                         );
@@ -387,7 +393,7 @@ class _MenuItemFormState extends State<_MenuItemForm> {
   late final _desc = TextEditingController(text: widget.item?['description'] ?? '');
   late final _cat = TextEditingController(text: widget.item?['category'] ?? '');
   late final _price = TextEditingController(text: widget.item == null ? '' : '${widget.item['price']}');
-  late final _image = TextEditingController(text: widget.item?['imageUrl'] ?? '');
+  late String? _imageUrl = widget.item?['imageUrl'];
   late bool _available = widget.item?['available'] ?? true;
 
   Future<void> _save() async {
@@ -396,7 +402,7 @@ class _MenuItemFormState extends State<_MenuItemForm> {
       'description': _desc.text.trim(),
       'category': _cat.text.trim().isEmpty ? null : _cat.text.trim(),
       'price': double.tryParse(_price.text.trim()),
-      'imageUrl': _image.text.trim().isEmpty ? null : _image.text.trim(),
+      'imageUrl': _imageUrl,
       'available': _available,
     };
     final res = await safely(
@@ -426,7 +432,12 @@ class _MenuItemFormState extends State<_MenuItemForm> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(labelText: 'Price', prefixText: 'K')),
           const SizedBox(height: 8),
-          TextField(controller: _image, decoration: const InputDecoration(labelText: 'Photo link (optional)')),
+          PhotoField(
+            kind: 'MENU',
+            label: 'Photo of the dish (optional)',
+            initialUrl: _imageUrl,
+            onUploaded: (f) => _imageUrl = f['url'] as String,
+          ),
           SwitchListTile(
             title: const Text('Available'),
             value: _available,

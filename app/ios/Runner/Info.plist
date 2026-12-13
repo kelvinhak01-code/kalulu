@@ -66,6 +66,14 @@
 			<string>UIInterfaceOrientationLandscapeLeft</string>
 			<string>UIInterfaceOrientationLandscapeRight</string>
 		</array>
+		<key>NSCameraUsageDescription</key>
+		<string>Kalulu uses the camera for photos of your documents, menu items and delivered parcels.</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>Kalulu lets you choose photos of your documents and menu items.</string>
+		<key>UIBackgroundModes</key>
+		<array>
+			<string>remote-notification</string>
+		</array>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>Kalulu uses your location to find pickup points and to show your driver on the map.</string>
 		<key>LSApplicationQueriesSchemes</key>

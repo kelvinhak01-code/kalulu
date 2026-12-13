@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../api/api.dart';
 import '../../widgets/common.dart';
+import '../../widgets/photos.dart';
 import '../common/map_picker_screen.dart';
 import 'place_order.dart';
 
@@ -62,8 +63,7 @@ class _RestaurantMenuScreenState extends State<RestaurantMenuScreen> {
               leading: m['imageUrl'] != null
                   ? ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: Image.network('${m['imageUrl']}', width: 56, height: 56, fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const Icon(Icons.fastfood)))
+                      child: AppImage('${m['imageUrl']}', width: 56, height: 56, fallback: const Icon(Icons.fastfood)))
                   : const Icon(Icons.fastfood, color: kaluluOrange),
               title: Text('${m['name']}'),
               subtitle: Text('${m['description'] ?? ''}\n${money(m['price'])}'),

@@ -61,7 +61,11 @@ public final class Requests {
             @AssertTrue(message = "you must agree to the background check") boolean consentToBackgroundCheck,
             String city,
             @NotBlank String mobileMoneyNumber,
-            @NotBlank String mobileMoneyNetwork) {}
+            @NotBlank String mobileMoneyNetwork,
+            // Keys from POST /api/files?kind=DRIVER_DOC
+            String licencePhotoKey,
+            String nrcPhotoKey,
+            String policeClearancePhotoKey) {}
 
     public record Location(@NotNull Double lat, @NotNull Double lng) {}
 
@@ -72,4 +76,16 @@ public final class Requests {
     public record SetPlan(@NotNull PlanTier plan, Integer months) {}
 
     public record MarkPaid(String reference, String note) {}
+
+    /** Proof of delivery: the customer's PIN, or the key of a DELIVERY_PROOF photo. */
+    public record Delivered(String pin, String photoKey) {}
+
+    public record Rate(@NotNull RatingTarget target, @Min(1) @Max(5) int stars, @Size(max = 500) String comment) {}
+
+    public record Sos(Double lat, Double lng) {}
+
+    public record ResolveSos(@Size(max = 1000) String note) {}
+
+    /** Firebase Cloud Messaging token of this phone. */
+    public record Device(@NotBlank @Size(max = 4096) String token, String platform) {}
 }

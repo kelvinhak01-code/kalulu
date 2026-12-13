@@ -25,11 +25,13 @@ public class AdminService {
     private final PaymentRepository payments;
     private final NotificationService notifications;
     private final OrderService orderService;
+    private final SosAlertRepository sos;
     private final KaluluProperties props;
 
     public AdminService(UserRepository users, DriverProfileRepository drivers, RestaurantRepository restaurants,
                         OrderRepository orders, PaymentRepository payments, NotificationService notifications,
-                        OrderService orderService, KaluluProperties props) {
+                        OrderService orderService, SosAlertRepository sos, KaluluProperties props) {
+        this.sos = sos;
         this.users = users;
         this.drivers = drivers;
         this.restaurants = restaurants;
@@ -57,7 +59,7 @@ public class AdminService {
                 users.countByRole(Role.RESTAURANT), users.countByRole(Role.DRIVER),
                 orders.countByCreatedAtAfter(dayStart), drivers.countByOnlineTrue(),
                 drivers.countByCheckStatus(CheckStatus.PENDING), restaurants.countByApprovedFalse(),
-                fees, plans);
+                fees, plans, sos.countByResolvedAtIsNull(), orders.countByPaymentStatus(PaymentStatus.REFUND_DUE));
     }
 
     public List<Views.DriverProfileView> drivers(CheckStatus status) {

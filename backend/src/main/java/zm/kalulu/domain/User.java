@@ -32,6 +32,10 @@ public class User {
 
     private Instant createdAt = Instant.now();
 
+    /** Star ratings received (1-5). Nullable so existing rows upgrade cleanly. */
+    private Long ratingTotal;
+    private Integer ratingCount;
+
     // ----- getters and setters -----
 
     public Long getId() { return id; }
@@ -60,4 +64,17 @@ public class User {
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+
+    public int getRatingCount() { return ratingCount == null ? 0 : ratingCount; }
+
+    /** Average stars rounded to one decimal, or null when nobody has rated yet. */
+    public Double averageRating() {
+        int n = getRatingCount();
+        return n == 0 ? null : Math.round((ratingTotal == null ? 0 : ratingTotal) * 10.0 / n) / 10.0;
+    }
+
+    public void addRating(int stars) {
+        ratingTotal = (ratingTotal == null ? 0 : ratingTotal) + stars;
+        ratingCount = getRatingCount() + 1;
+    }
 }

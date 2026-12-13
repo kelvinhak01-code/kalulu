@@ -2,6 +2,7 @@ package zm.kalulu.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import zm.kalulu.common.ApiException;
@@ -31,10 +32,13 @@ public class PaymentService {
     private final RestaurantRepository restaurants;
     private final FlutterwaveClient flutterwave;
     private final NotificationService notifications;
+    private final ApplicationEventPublisher events;
     private final KaluluProperties props;
 
     public PaymentService(PaymentRepository payments, OrderRepository orders, RestaurantRepository restaurants,
-                          FlutterwaveClient flutterwave, NotificationService notifications, KaluluProperties props) {
+                          FlutterwaveClient flutterwave, NotificationService notifications,
+                          ApplicationEventPublisher events, KaluluProperties props) {
+        this.events = events;
         this.payments = payments;
         this.orders = orders;
         this.restaurants = restaurants;
@@ -115,6 +119,14 @@ public class PaymentService {
 
         if (p.getPurpose() == PaymentPurpose.ORDER) {
             Order o = p.getOrder();
+            if (o.getStatus() == OrderStatus.CANCELLED) {
+                // Paid after cancelling (e.g. finished paying on the Flutterwave page late): give it all back.
+                o.setPaymentStatus(PaymentStatus.REFUND_DUE);
+                orders.save(o);
+                events.publishEvent(new RefundService.RefundRequested(o.getId()));
+                payments.save(p);
+                return;
+            }
             o.setPaymentStatus(PaymentStatus.PAID);
             if (o.getStatus() == OrderStatus.PENDING_PAYMENT) {
                 o.setStatus(OrderStatus.PLACED);

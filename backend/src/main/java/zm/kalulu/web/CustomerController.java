@@ -11,6 +11,8 @@ import zm.kalulu.domain.User;
 import zm.kalulu.repo.NotificationRepository;
 import zm.kalulu.repo.SavedLocationRepository;
 import zm.kalulu.service.OrderService;
+import zm.kalulu.service.RatingService;
+import zm.kalulu.service.SafetyService;
 import zm.kalulu.web.dto.Requests;
 import zm.kalulu.web.dto.Views;
 
@@ -22,10 +24,15 @@ import java.util.Map;
 @RequestMapping("/api")
 public class CustomerController {
     private final OrderService orders;
+    private final RatingService ratings;
+    private final SafetyService safety;
     private final SavedLocationRepository places;
     private final NotificationRepository notifications;
 
-    public CustomerController(OrderService orders, SavedLocationRepository places, NotificationRepository notifications) {
+    public CustomerController(OrderService orders, RatingService ratings, SafetyService safety,
+                              SavedLocationRepository places, NotificationRepository notifications) {
+        this.ratings = ratings;
+        this.safety = safety;
         this.orders = orders;
         this.places = places;
         this.notifications = notifications;
@@ -57,6 +64,20 @@ public class CustomerController {
     @PostMapping("/orders/{id}/cancel")
     public Views.OrderView cancel(@AuthenticationPrincipal User user, @PathVariable Long id) {
         return orders.cancelByCustomer(user, id);
+    }
+
+    /** Stars after a finished order. Customers, drivers and restaurant owners all use this. */
+    @PostMapping("/orders/{id}/rate")
+    public Views.OrderView rate(@AuthenticationPrincipal User user, @PathVariable Long id,
+                                @Valid @RequestBody Requests.Rate r) {
+        return ratings.rate(user, id, r);
+    }
+
+    /** SOS during a ride (passenger or driver). Alerts Kalulu staff with the location. */
+    @PostMapping("/orders/{id}/sos")
+    public Views.SosView sos(@AuthenticationPrincipal User user, @PathVariable Long id,
+                             @RequestBody(required = false) Requests.Sos r) {
+        return safety.raise(user, id, r);
     }
 
     // --- Saved places (Navigation feature)

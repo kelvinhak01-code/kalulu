@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../api/api.dart';
 import '../../widgets/common.dart';
+import '../../widgets/ratings.dart';
 import 'restaurant_menu_screen.dart';
 
 class RestaurantsScreen extends StatefulWidget {
@@ -53,11 +54,14 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
                               leading: CircleAvatar(
                                 radius: 26,
                                 backgroundColor: kaluluOrange.withOpacity(0.12),
-                                backgroundImage: r['imageUrl'] != null ? NetworkImage('${r['imageUrl']}') : null,
+                                backgroundImage:
+                                    r['imageUrl'] != null ? NetworkImage(Api.instance.fileUrl('${r['imageUrl']}')) : null,
                                 child: r['imageUrl'] == null ? const Icon(Icons.restaurant, color: kaluluOrange) : null,
                               ),
                               title: Text('${r['name']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                              subtitle: Text('${r['description'] ?? ''}\n${r['address'] ?? ''}', maxLines: 3),
+                              subtitle: Text(
+                                  '${ratingText(r['rating'], r['ratingCount'])} · ${r['description'] ?? ''}\n${r['address'] ?? ''}',
+                                  maxLines: 3),
                               isThreeLine: true,
                               trailing: open ? const Icon(Icons.chevron_right) : const StatusChip('CLOSED'),
                               onTap: !open

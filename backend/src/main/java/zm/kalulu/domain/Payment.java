@@ -41,6 +41,10 @@ public class Payment {
     private Instant createdAt = Instant.now();
     private Instant paidAt;
 
+    /** Flutterwave refund id, when the payment was refunded. */
+    private String refundId;
+    private Instant refundedAt;
+
     // ----- getters and setters -----
 
     public Long getId() { return id; }
@@ -81,4 +85,9 @@ public class Payment {
 
     public Restaurant getRestaurant() { return restaurant; }
     public void setRestaurant(Restaurant restaurant) { this.restaurant = restaurant; }
+
+    public String getRefundId() { return refundId; }
+    public void setRefundId(String refundId) { this.refundId = refundId; }
+    public Instant getRefundedAt() { return refundedAt; }
+    public void setRefundedAt(Instant refundedAt) { this.refundedAt = refundedAt; }
 }

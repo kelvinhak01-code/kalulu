@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,6 +23,9 @@ class Api {
   String? token;
   Map<String, dynamic>? user;
 
+  /// Called after login/registration (used to register the phone for push notifications).
+  static Future<void> Function()? onLoggedIn;
+
   String get role => (user?['role'] ?? '') as String;
   bool get loggedIn => token != null;
 
@@ -40,6 +44,8 @@ class Api {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('token', token!);
     await prefs.setString('user', jsonEncode(user));
+    final hook = onLoggedIn;
+    if (hook != null) hook().catchError((_) {});
   }
 
   Future<void> logout() async {
@@ -71,10 +77,28 @@ class Api {
 
   Future<dynamic> delete(String path) => _send(() => http.delete(_uri(path, null), headers: _headers));
 
-  Future<dynamic> _send(Future<http.Response> Function() request) async {
+  /// Just the login header, for showing private photos (driver documents, delivery photos).
+  Map<String, String> get authHeaders => {if (token != null) 'Authorization': 'Bearer $token'};
+
+  /// Photos uploaded to Kalulu come back as "/api/..." paths; old ones may be full links.
+  String fileUrl(String path) => path.startsWith('/') ? '${AppConfig.apiBaseUrl}$path' : path;
+
+  /// Uploads a photo. kind = MENU, RESTAURANT, DRIVER_DOC or DELIVERY_PROOF. Returns {key, url}.
+  Future<Map<String, dynamic>> upload(String kind, Uint8List bytes, String filename) async {
+    final data = await _send(() async {
+      final req = http.MultipartRequest('POST', _uri('/api/files', {'kind': kind}))
+        ..headers.addAll(authHeaders)
+        ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
+      return http.Response.fromStream(await req.send());
+    }, timeout: const Duration(seconds: 60));
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  Future<dynamic> _send(Future<http.Response> Function() request,
+      {Duration timeout = const Duration(seconds: 25)}) async {
     http.Response r;
     try {
-      r = await request().timeout(const Duration(seconds: 25));
+      r = await request().timeout(timeout);
     } catch (_) {
       throw ApiError('Cannot reach the Kalulu server. Check your internet connection.', 0);
     }

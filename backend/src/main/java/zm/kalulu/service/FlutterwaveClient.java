@@ -26,7 +26,11 @@ public class FlutterwaveClient {
 
     public FlutterwaveClient(KaluluProperties props) {
         this.cfg = props.flutterwave();
+        var timeouts = new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        timeouts.setConnectTimeout(10_000);
+        timeouts.setReadTimeout(30_000);
         this.http = RestClient.builder()
+                .requestFactory(timeouts)
                 .baseUrl(cfg.baseUrl())
                 .defaultHeader("Authorization", "Bearer " + (cfg.secretKey() == null ? "" : cfg.secretKey()))
                 .build();
@@ -77,6 +81,23 @@ public class FlutterwaveClient {
                 new BigDecimal(data.path("amount").asText("0")),
                 data.path("currency").asText(),
                 data.path("id").asText());
+    }
+
+    /**
+     * Full refund of a successful payment (Flutterwave transaction id). Returns the refund id.
+     * https://developer.flutterwave.com/reference/endpoints/transactions#refund-a-transaction
+     */
+    public String refund(String transactionId, BigDecimal amount) {
+        JsonNode res = http.post().uri("/transactions/{id}/refund", transactionId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("amount", amount))
+                .retrieve()
+                .body(JsonNode.class);
+        if (res == null || !"success".equals(res.path("status").asText())) {
+            log.warn("Flutterwave refund failed: {}", res);
+            throw ApiException.bad("Refund failed: " + (res == null ? "no response" : res.path("message").asText()));
+        }
+        return res.path("data").path("id").asText();
     }
 
     public boolean webhookHashMatches(String hash) {

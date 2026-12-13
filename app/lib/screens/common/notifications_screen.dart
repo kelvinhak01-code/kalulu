@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../api/api.dart';
+import '../../services/push.dart';
 import '../../widgets/common.dart';
 
 class NotificationsScreen extends StatelessWidget {
@@ -42,7 +43,8 @@ class NotificationsScreen extends StatelessWidget {
   }
 }
 
-/// Bell icon with a red dot when there are unread notifications. Checks every 20 seconds.
+/// Bell icon with a red dot when there are unread notifications.
+/// Updates at once when a push arrives; otherwise checks every 20 seconds (every 2 minutes when push works).
 class NotificationBell extends StatefulWidget {
   const NotificationBell({super.key});
 
@@ -57,22 +59,28 @@ class _NotificationBellState extends State<NotificationBell> {
   @override
   void initState() {
     super.initState();
+    Push.instance.received.addListener(_check);
     _loop();
   }
 
   @override
   void dispose() {
     _alive = false;
+    Push.instance.received.removeListener(_check);
     super.dispose();
+  }
+
+  Future<void> _check() async {
+    try {
+      final res = await Api.instance.get('/api/notifications');
+      if (mounted) setState(() => _unread = (res['unread'] as num).toInt());
+    } catch (_) {}
   }
 
   Future<void> _loop() async {
     while (_alive) {
-      try {
-        final res = await Api.instance.get('/api/notifications');
-        if (mounted) setState(() => _unread = (res['unread'] as num).toInt());
-      } catch (_) {}
-      await Future.delayed(const Duration(seconds: 20));
+      await _check();
+      await Future.delayed(Duration(seconds: Push.instance.enabled ? 120 : 20));
     }
   }
 

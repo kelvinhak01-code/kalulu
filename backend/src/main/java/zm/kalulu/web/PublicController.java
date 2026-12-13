@@ -30,7 +30,8 @@ public class PublicController {
                 "serviceFee", props.pricing().serviceFee(),
                 "bikeMaxKg", props.pricing().bikeMaxKg(),
                 "carMaxKg", props.pricing().carMaxKg(),
-                "offences", Arrays.stream(Offence.values()).map(Enum::name).toList());
+                "offences", Arrays.stream(Offence.values()).map(Enum::name).toList(),
+                "emergencyNumber", props.emergencyNumber() == null ? "999" : props.emergencyNumber());
     }
 
     @GetMapping("/plans")

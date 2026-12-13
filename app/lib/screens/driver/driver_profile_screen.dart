@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../api/api.dart';
 import '../../widgets/common.dart';
+import '../../widgets/photos.dart';
 
 /// Driver sign-up details for the background check.
 class DriverProfileScreen extends StatefulWidget {
@@ -11,6 +12,12 @@ class DriverProfileScreen extends StatefulWidget {
   @override
   State<DriverProfileScreen> createState() => _DriverProfileScreenState();
 }
+
+const _docNames = {
+  'licence': "driver's licence",
+  'nrc': 'NRC',
+  'police': 'police clearance certificate',
+};
 
 class _DriverProfileScreenState extends State<DriverProfileScreen> {
   late final dynamic e = widget.existing;
@@ -22,6 +29,13 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
   late final _momo = TextEditingController(text: e?['mobileMoneyNumber'] ?? (Api.instance.user?['phone'] ?? ''));
   late String _network = e?['mobileMoneyNetwork'] ?? 'MTN';
   late bool _consent = e?['consentToBackgroundCheck'] ?? false;
+  // Document photos: URL shown in the box, key sent to the server when a new photo was uploaded.
+  late final Map<String, String?> _photoUrls = {
+    'licence': e?['licencePhotoUrl'],
+    'nrc': e?['nrcPhotoUrl'],
+    'police': e?['policeClearancePhotoUrl'],
+  };
+  final Map<String, String> _photoKeys = {};
   bool _busy = false;
 
   Future<void> _save() async {
@@ -29,10 +43,18 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
       showSnack(context, 'You must agree to the background check', error: true);
       return;
     }
+    final missing = _photoUrls.entries.where((p) => p.value == null).map((p) => _docNames[p.key]).toList();
+    if (missing.isNotEmpty) {
+      showSnack(context, 'Add a photo of your ${missing.join(', ')}', error: true);
+      return;
+    }
     setState(() => _busy = true);
     final res = await safely(
         context,
         () => Api.instance.put('/api/driver/profile', {
+              'licencePhotoKey': _photoKeys['licence'],
+              'nrcPhotoKey': _photoKeys['nrc'],
+              'policeClearancePhotoKey': _photoKeys['police'],
               'vehicleType': _vehicle,
               'plateNumber': _plate.text.trim(),
               'licenceNumber': _licence.text.trim(),
@@ -82,6 +104,21 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
             decoration: const InputDecoration(
                 labelText: 'Police clearance certificate number',
                 helperText: 'From Zambia Police. Needed for the background check.')),
+        const SizedBox(height: 16),
+        const Text('Photos of your documents', style: TextStyle(fontWeight: FontWeight.bold)),
+        const Text('Clear photos, all corners visible. Only Kalulu staff can see them.',
+            style: TextStyle(fontSize: 12, color: Colors.grey)),
+        const SizedBox(height: 8),
+        for (final doc in _docNames.keys)
+          PhotoField(
+            kind: 'DRIVER_DOC',
+            label: _docNames[doc]![0].toUpperCase() + _docNames[doc]!.substring(1),
+            initialUrl: _photoUrls[doc],
+            onUploaded: (f) => setState(() {
+              _photoUrls[doc] = f['url'] as String;
+              _photoKeys[doc] = f['key'] as String;
+            }),
+          ),
         const SizedBox(height: 16),
         const Text('Weekly pay (every Sunday)', style: TextStyle(fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),

@@ -14,6 +14,8 @@ import zm.kalulu.web.dto.Requests;
 import zm.kalulu.web.dto.Views;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.*;
 import java.time.temporal.TemporalAdjusters;
 import java.util.*;
@@ -33,10 +35,13 @@ public class DriverService {
     private final PayoutRepository payouts;
     private final OrderService orderService;
     private final NotificationService notifications;
+    private final FileService files;
     private final KaluluProperties props;
 
     public DriverService(DriverProfileRepository profiles, OrderRepository orders, PayoutRepository payouts,
-                         OrderService orderService, NotificationService notifications, KaluluProperties props) {
+                         OrderService orderService, NotificationService notifications, FileService files,
+                         KaluluProperties props) {
+        this.files = files;
         this.profiles = profiles;
         this.orders = orders;
         this.payouts = payouts;
@@ -61,10 +66,23 @@ public class DriverService {
         boolean changedIdentity = p.getId() != null && (
                 !Objects.equals(p.getLicenceNumber(), r.licenceNumber())
                 || !Objects.equals(p.getNrcNumber(), r.nrcNumber())
-                || !Objects.equals(p.getPoliceClearanceNumber(), r.policeClearanceNumber()));
+                || !Objects.equals(p.getPoliceClearanceNumber(), r.policeClearanceNumber())
+                || changed(p.getLicencePhotoKey(), r.licencePhotoKey())
+                || changed(p.getNrcPhotoKey(), r.nrcPhotoKey())
+                || changed(p.getPoliceClearancePhotoKey(), r.policeClearancePhotoKey()));
         if (r.vehicleType() != VehicleType.BIKE && (r.plateNumber() == null || r.plateNumber().isBlank())) {
             throw ApiException.bad("Enter the number plate of your car/truck");
         }
+        // Document photos: new ones must belong to this driver. Missing ones keep the old photo.
+        String licencePhoto = docPhoto(driver, r.licencePhotoKey(), p.getLicencePhotoKey());
+        String nrcPhoto = docPhoto(driver, r.nrcPhotoKey(), p.getNrcPhotoKey());
+        String policePhoto = docPhoto(driver, r.policeClearancePhotoKey(), p.getPoliceClearancePhotoKey());
+        if (licencePhoto == null || nrcPhoto == null || policePhoto == null) {
+            throw ApiException.bad("Add photos of your driver's licence, NRC and police clearance");
+        }
+        p.setLicencePhotoKey(licencePhoto);
+        p.setNrcPhotoKey(nrcPhoto);
+        p.setPoliceClearancePhotoKey(policePhoto);
         p.setUser(driver);
         p.setVehicleType(r.vehicleType());
         p.setPlateNumber(r.plateNumber());
@@ -81,6 +99,15 @@ public class DriverService {
             p.setOnline(false);
         }
         return profiles.save(p);
+    }
+
+    private static boolean changed(String old, String incoming) {
+        return incoming != null && !incoming.isBlank() && !incoming.equals(old);
+    }
+
+    private String docPhoto(User driver, String incoming, String existing) {
+        if (incoming == null || incoming.isBlank() || incoming.equals(existing)) return existing;
+        return files.requireOwn(driver, incoming, FileKind.DRIVER_DOC).getFileKey();
     }
 
     @Transactional
@@ -134,7 +161,7 @@ public class DriverService {
             double km = (p.getLat() == null || o.getPickup() == null || o.getPickup().getLat() == null) ? 0
                     : PricingCalculator.haversineKm(p.getLat(), p.getLng(), o.getPickup().getLat(), o.getPickup().getLng());
             if (km <= props.pricing().jobRadiusKm()) {
-                jobs.add(new Views.JobView(orderService.toView(o), Math.round(km * 10) / 10.0));
+                jobs.add(new Views.JobView(orderService.toView(o, driver), Math.round(km * 10) / 10.0));
             }
         }
         jobs.sort(Comparator.comparingDouble(Views.JobView::kmToPickup));
@@ -142,7 +169,7 @@ public class DriverService {
     }
 
     public Optional<Views.OrderView> currentJob(User driver) {
-        return orders.findFirstByDriverAndStatusIn(driver, DRIVER_ACTIVE).map(orderService::toView);
+        return orders.findFirstByDriverAndStatusIn(driver, DRIVER_ACTIVE).map(o -> orderService.toView(o, driver));
     }
 
     @Transactional
@@ -170,7 +197,7 @@ public class DriverService {
         notifications.send(o.getCustomer(), what + " is on the way",
                 driver.getFullName() + " (" + p.getVehicleType() + (p.getPlateNumber() == null ? "" : ", " + p.getPlateNumber())
                         + ") accepted order " + o.getCode(), o.getId());
-        return orderService.toView(o);
+        return orderService.toView(o, driver);
     }
 
     @Transactional
@@ -186,24 +213,61 @@ public class DriverService {
         notifications.send(o.getCustomer(),
                 o.getServiceType() == ServiceType.RIDE ? "Trip started" : "Your order has been picked up",
                 "Track it live in the app. Order " + o.getCode(), o.getId());
-        return orderService.toView(o);
+        return orderService.toView(o, driver);
     }
 
-    @Transactional
-    public Views.OrderView delivered(User driver, Long orderId) {
+    private static final int MAX_PIN_TRIES = 5;
+
+    /**
+     * Drop-off. Deliveries need proof: the customer's 4-digit PIN, or a photo when nobody is there.
+     * noRollbackFor keeps the wrong-PIN counter when we reply with an error.
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public Views.OrderView delivered(User driver, Long orderId, Requests.Delivered proof) {
         Order o = own(driver, orderId);
         OrderService.expect(o.getStatus(), OrderStatus.PICKED_UP);
+        String pin = proof == null || proof.pin() == null ? "" : proof.pin().trim();
+        String photoKey = proof == null ? null : proof.photoKey();
+
+        if (o.needsProofOfDelivery() && o.getDeliveryPin() != null) {
+            if (photoKey != null && !photoKey.isBlank()) {
+                StoredFile photo = files.requireOwn(driver, photoKey, FileKind.DELIVERY_PROOF);
+                files.attachToOrder(photo, o.getId());
+                o.setProofPhotoKey(photo.getFileKey());
+                o.setProofMethod("PHOTO");
+            } else if (!pin.isEmpty()) {
+                if (o.getPinAttempts() >= MAX_PIN_TRIES) {
+                    throw ApiException.bad("Too many wrong PINs. Take a photo of the delivery instead.");
+                }
+                boolean match = MessageDigest.isEqual(pin.getBytes(StandardCharsets.UTF_8),
+                        o.getDeliveryPin().getBytes(StandardCharsets.UTF_8));
+                if (!match) {
+                    o.setPinAttempts(o.getPinAttempts() + 1);
+                    orders.save(o);
+                    int left = MAX_PIN_TRIES - o.getPinAttempts();
+                    throw ApiException.bad(left > 0
+                            ? "Wrong PIN. " + left + (left == 1 ? " try" : " tries") + " left."
+                            : "Wrong PIN. Take a photo of the delivery instead.");
+                }
+                o.setProofMethod("PIN");
+            } else {
+                throw ApiException.bad("Enter the customer's 4-digit PIN, or take a photo if nobody is there");
+            }
+        }
+
         o.setStatus(OrderStatus.DELIVERED);
         o.setDeliveredAt(Instant.now());
         if (o.getPaymentMethod() == PaymentMethod.CASH) o.setPaymentStatus(PaymentStatus.PAID);
         orders.save(o);
+        String body = "PHOTO".equals(o.getProofMethod())
+                ? "The driver left a photo at the drop-off. See it in your order " + o.getCode() + "."
+                : "Thanks for using Kalulu. Order " + o.getCode();
         notifications.send(o.getCustomer(),
-                o.getServiceType() == ServiceType.RIDE ? "You have arrived" : "Delivered!",
-                "Thanks for using Kalulu. Order " + o.getCode(), o.getId());
+                o.getServiceType() == ServiceType.RIDE ? "You have arrived" : "Delivered!", body, o.getId());
         if (o.getRestaurant() != null) {
             notifications.send(o.getRestaurant().getOwner(), "Order delivered", "Order " + o.getCode(), o.getId());
         }
-        return orderService.toView(o);
+        return orderService.toView(o, driver);
     }
 
     private Order own(User driver, Long orderId) {
@@ -215,7 +279,7 @@ public class DriverService {
     }
 
     public List<Views.OrderView> history(User driver) {
-        return orders.findByDriverOrderByCreatedAtDesc(driver).stream().map(orderService::toView).toList();
+        return orders.findByDriverOrderByCreatedAtDesc(driver).stream().map(o -> orderService.toView(o, driver)).toList();
     }
 
     /** Data for the earnings screen and graph. */
