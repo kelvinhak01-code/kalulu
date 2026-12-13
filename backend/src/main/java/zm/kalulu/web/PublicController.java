@@ -4,6 +4,7 @@ import org.springframework.web.bind.annotation.*;
 import zm.kalulu.config.KaluluProperties;
 import zm.kalulu.domain.Offence;
 import zm.kalulu.domain.PlanTier;
+import zm.kalulu.service.PushService;
 import zm.kalulu.service.RestaurantService;
 import zm.kalulu.web.dto.Views;
 
@@ -17,10 +18,12 @@ import java.util.Map;
 public class PublicController {
     private final RestaurantService restaurants;
     private final KaluluProperties props;
+    private final PushService push;
 
-    public PublicController(RestaurantService restaurants, KaluluProperties props) {
+    public PublicController(RestaurantService restaurants, KaluluProperties props, PushService push) {
         this.restaurants = restaurants;
         this.props = props;
+        this.push = push;
     }
 
     @GetMapping("/config")
@@ -31,7 +34,8 @@ public class PublicController {
                 "bikeMaxKg", props.pricing().bikeMaxKg(),
                 "carMaxKg", props.pricing().carMaxKg(),
                 "offences", Arrays.stream(Offence.values()).map(Enum::name).toList(),
-                "emergencyNumber", props.emergencyNumber() == null ? "999" : props.emergencyNumber());
+                "emergencyNumber", props.emergencyNumber() == null ? "999" : props.emergencyNumber(),
+                "pushEnabled", push.enabled());
     }
 
     @GetMapping("/plans")
