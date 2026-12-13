@@ -24,20 +24,21 @@ class Push {
   String? _token;
 
   static bool get configured =>
-      AppConfig.firebaseApiKey.isNotEmpty &&
+      _apiKey.isNotEmpty &&
       AppConfig.firebaseProjectId.isNotEmpty &&
       AppConfig.firebaseSenderId.isNotEmpty &&
       _appId.isNotEmpty;
 
-  static String get _appId =>
-      defaultTargetPlatform == TargetPlatform.iOS ? AppConfig.firebaseIosAppId : AppConfig.firebaseAndroidAppId;
+  static bool get _ios => defaultTargetPlatform == TargetPlatform.iOS;
+  static String get _appId => _ios ? AppConfig.firebaseIosAppId : AppConfig.firebaseAndroidAppId;
+  static String get _apiKey => _ios ? AppConfig.firebaseIosApiKey : AppConfig.firebaseAndroidApiKey;
 
   Future<void> init() async {
     if (kIsWeb || !configured) return;
     try {
       await Firebase.initializeApp(
         options: FirebaseOptions(
-          apiKey: AppConfig.firebaseApiKey,
+          apiKey: _apiKey,
           appId: _appId,
           messagingSenderId: AppConfig.firebaseSenderId,
           projectId: AppConfig.firebaseProjectId,

@@ -161,16 +161,13 @@ flutter run
 
 ### Turning on push notifications (Firebase)
 
-1. Go to https://console.firebase.google.com, create a project (e.g. "kalulu").
-2. Add an **Android app** with package name `zm.kalulu.kalulu` and an **iOS app** with your bundle id
-   (Xcode > Runner > Signing). You don't need to download the config files.
-3. Project settings > General: note the **Web API key**, **Project ID**, **Project number** (sender id) and the
-   two **App IDs**. Build the app with them:
-   `--dart-define=FIREBASE_API_KEY=... --dart-define=FIREBASE_PROJECT_ID=... --dart-define=FIREBASE_SENDER_ID=...`
-   `--dart-define=FIREBASE_ANDROID_APP_ID=... --dart-define=FIREBASE_IOS_APP_ID=...`
-4. Project settings > Service accounts > **Generate new private key**. On Render set
+Done for Firebase project **kalulu-97f61**: the Android app (`zm.kalulu.kalulu`) and iOS app (`zm.kalulu.kalulu`)
+are registered, and their public IDs and keys are built into `app/lib/config.dart` (override any of them with
+`--dart-define`, e.g. `FIREBASE_ANDROID_APP_ID`). Still to do:
+
+1. Firebase > Project settings > Service accounts > **Generate new private key**. On Render set
    `FIREBASE_PROJECT_ID` and `FIREBASE_CREDENTIALS` (paste the whole JSON file). Keep this file secret.
-5. iPhone only: needs a paid Apple Developer account. Create an **APNs key** (developer.apple.com > Keys), upload
+2. iPhone only: needs a paid Apple Developer account. Create an **APNs key** (developer.apple.com > Keys), upload
    it in Firebase > Project settings > Cloud Messaging, and in Xcode add the **Push Notifications** capability.
 
 ## Not built yet (good next steps)
